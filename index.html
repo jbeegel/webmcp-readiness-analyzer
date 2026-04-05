@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WebMCP Agentic Readiness Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Geist:wght@100..900&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#040404;--bg2:#0a0a0a;--bg3:#111;--bg4:#181818;
+  --amber:#f59e0b;--amber2:#d97706;--amber3:#fbbf24;
+  --red:#ef4444;--green:#22c55e;--blue:#3b82f6;
+  --text:#e5e5e5;--text2:#999;--text3:#666;--text4:#444;
+  --border:#1f1f1f;--border2:#2a2a2a;
+  --mono:'Courier Prime',monospace;--sans:'Geist',sans-serif;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.6;overflow-x:hidden;min-height:100vh}
+
+/* NAV */
+.nav{position:sticky;top:0;z-index:100;background:rgba(4,4,4,.95);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 28px;height:52px}
+.nav-brand{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12px;letter-spacing:.15em;color:var(--amber);text-transform:uppercase}
+.blink-dot{width:7px;height:7px;border-radius:50%;background:var(--amber);animation:blink 1.2s step-end infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.nav-right{display:flex;align-items:center;gap:16px}
+.nav-tag{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.1em;border:1px solid var(--border2);padding:3px 8px;text-transform:uppercase}
+
+/* TICKER */
+.ticker-wrap{background:var(--bg2);border-bottom:1px solid var(--border);overflow:hidden;height:28px;display:flex;align-items:center}
+.ticker-track{display:flex;white-space:nowrap;animation:scroll 40s linear infinite}
+.ticker-item{font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--text3);padding:0 32px;text-transform:uppercase}
+.ticker-item span{color:var(--amber);margin-right:8px}
+@keyframes scroll{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+
+/* HERO */
+.hero{padding:64px 28px 52px;max-width:900px;margin:0 auto}
+.hero-eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.2em;color:var(--amber);text-transform:uppercase;margin-bottom:20px;display:flex;align-items:center;gap:8px}
+.hero-eyebrow::before{content:'';display:inline-block;width:24px;height:1px;background:var(--amber)}
+.hero h1{font-size:clamp(36px,6vw,62px);font-weight:900;line-height:1.05;letter-spacing:-.03em;color:#fff;margin-bottom:8px}
+.hero h1 .accent{color:var(--amber)}
+.hero-sub{font-size:16px;color:var(--text3);max-width:560px;margin-bottom:40px;line-height:1.7}
+
+/* API KEY INPUT */
+.api-key-row{max-width:680px;margin-bottom:16px;display:flex;gap:0}
+.api-key-input{flex:1;background:var(--bg3);border:1px solid var(--border2);padding:11px 18px;font-family:var(--mono);font-size:12px;color:var(--text);outline:none;transition:border-color .2s}
+.api-key-input:focus{border-color:var(--amber)}
+.api-key-input::placeholder{color:var(--text4)}
+.api-key-label{font-family:var(--mono);font-size:9px;letter-spacing:.15em;color:var(--text3);text-transform:uppercase;margin-bottom:6px;display:block}
+.api-key-note{font-family:var(--mono);font-size:10px;color:var(--text4);margin-top:6px;max-width:680px}
+.api-key-note a{color:var(--amber);text-decoration:none}
+
+/* INPUT */
+.input-row{display:flex;gap:0;max-width:680px}
+.url-input{flex:1;background:var(--bg3);border:1px solid var(--border2);border-right:none;padding:14px 18px;font-family:var(--mono);font-size:13px;color:var(--text);outline:none;transition:border-color .2s}
+.url-input:focus{border-color:var(--amber)}
+.url-input::placeholder{color:var(--text4)}
+.audit-btn{background:var(--amber);color:#000;border:none;padding:14px 28px;font-family:var(--sans);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:background .2s;white-space:nowrap}
+.audit-btn:hover{background:var(--amber3)}
+.audit-btn:disabled{background:var(--text4);cursor:not-allowed}
+
+/* LOADING */
+.loading-screen{padding:80px 28px;max-width:900px;margin:0 auto;text-align:center}
+.scan-box{border:1px solid var(--border2);background:var(--bg2);padding:48px;margin:0 auto;max-width:480px;position:relative;overflow:hidden}
+.scan-box::after{content:'';position:absolute;top:0;left:0;right:0;bottom:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(245,158,11,.025) 2px,rgba(245,158,11,.025) 4px);pointer-events:none;animation:scanline 2s linear infinite}
+@keyframes scanline{0%{background-position:0 0}100%{background-position:0 40px}}
+.scan-label{font-family:var(--mono);font-size:11px;letter-spacing:.2em;color:var(--amber);text-transform:uppercase;margin-bottom:20px}
+.scan-url{font-family:var(--mono);font-size:13px;color:var(--text2);margin-bottom:32px;word-break:break-all}
+.scan-stages{display:flex;gap:8px;justify-content:center;margin-bottom:24px}
+.stage-dot{width:8px;height:8px;border-radius:50%;background:var(--border2);transition:background .4s}
+.stage-dot.active{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.stage-dot.done{background:var(--amber2)}
+.scan-status{font-family:var(--mono);font-size:12px;color:var(--text3);min-height:20px}
+.scan-bar-wrap{background:var(--border);height:2px;margin-top:24px;overflow:hidden}
+.scan-bar{height:100%;background:var(--amber);animation:scanbar 2.4s ease-in-out infinite}
+@keyframes scanbar{0%{width:0;margin-left:0}50%{width:60%;margin-left:20%}100%{width:0;margin-left:100%}}
+
+/* RESULTS */
+.results{padding:0 28px 80px;max-width:1100px;margin:0 auto}
+
+/* HERO RESULT */
+.result-hero{display:grid;grid-template-columns:auto 1fr;gap:32px;align-items:start;padding:40px 0 32px;border-bottom:1px solid var(--border)}
+.grade-ring-wrap{flex-shrink:0}
+.site-info h2{font-size:28px;font-weight:800;letter-spacing:-.02em;color:#fff;margin-bottom:4px}
+.site-meta{font-family:var(--mono);font-size:11px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:16px;display:flex;gap:16px;flex-wrap:wrap}
+.site-meta span{display:flex;align-items:center;gap:4px}
+.site-meta .dot{color:var(--border2)}
+.exec-summary{font-size:14px;color:var(--text2);line-height:1.75;max-width:640px;margin-bottom:20px}
+.top-insight{border:1px solid var(--amber);background:rgba(245,158,11,.04);padding:14px 18px;margin-bottom:0;display:flex;gap:12px;align-items:flex-start;max-width:640px}
+.insight-icon{font-size:16px;flex-shrink:0;margin-top:1px}
+.insight-text{font-size:13px;color:var(--text2);line-height:1.65}
+.insight-label{font-family:var(--mono);font-size:9px;letter-spacing:.15em;color:var(--amber);text-transform:uppercase;display:block;margin-bottom:4px}
+
+/* STAT BOXES */
+.stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:24px 0;border-bottom:1px solid var(--border)}
+.stat-box{background:var(--bg2);border:1px solid var(--border);padding:20px;text-align:center}
+.stat-num{font-size:36px;font-weight:900;letter-spacing:-.04em;color:var(--amber);font-family:var(--mono)}
+.stat-num.green{color:var(--green)}
+.stat-num.red{color:var(--red)}
+.stat-label{font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--text3);text-transform:uppercase;margin-top:4px}
+
+/* STRENGTHS / GAPS */
+.sg-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:24px 0;border-bottom:1px solid var(--border)}
+.sg-panel{background:var(--bg2);border:1px solid var(--border);padding:20px}
+.sg-title{font-family:var(--mono);font-size:10px;letter-spacing:.15em;text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.sg-title.str{color:var(--green)}
+.sg-title.gap{color:var(--red)}
+.sg-item{font-size:13px;color:var(--text2);padding:6px 0;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:flex-start;line-height:1.5}
+.sg-item:last-child{border-bottom:none}
+.sg-bullet{flex-shrink:0;margin-top:3px}
+
+/* EXPORT */
+.export-row{display:flex;gap:8px;padding:16px 0;justify-content:flex-end}
+.export-btn{background:transparent;border:1px solid var(--border2);color:var(--text3);padding:7px 14px;font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.export-btn:hover{border-color:var(--amber);color:var(--amber)}
+
+/* TABS */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:0;overflow-x:auto}
+.tab-btn{background:transparent;border:none;border-bottom:2px solid transparent;padding:14px 20px;font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);cursor:pointer;transition:all .2s;white-space:nowrap}
+.tab-btn:hover{color:var(--text2)}
+.tab-btn.active{color:var(--amber);border-bottom-color:var(--amber)}
+.tab-content{padding:28px 0}
+
+/* FILTERS */
+.filter-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;align-items:center}
+.filter-label{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-right:4px}
+.filter-btn{background:var(--bg3);border:1px solid var(--border);color:var(--text3);padding:5px 12px;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.filter-btn:hover{border-color:var(--amber2);color:var(--text2)}
+.filter-btn.active{background:rgba(245,158,11,.08);border-color:var(--amber);color:var(--amber)}
+.sort-select{background:var(--bg3);border:1px solid var(--border);color:var(--text2);padding:5px 10px;font-family:var(--mono);font-size:10px;outline:none;cursor:pointer}
+.sort-select option{background:var(--bg3)}
+
+/* ACTION CARDS */
+.actions-grid{display:flex;flex-direction:column;gap:10px}
+.action-card{background:var(--bg2);border:1px solid var(--border);transition:border-color .2s}
+.action-card:hover{border-color:var(--border2)}
+.action-card.expanded{border-color:var(--amber)}
+.action-header{display:flex;align-items:center;gap:12px;padding:16px 18px;cursor:pointer}
+.action-status{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.action-status.possible{background:var(--green)}
+.action-status.blocked{background:var(--red)}
+.action-name{font-weight:700;font-size:14px;color:var(--text);flex:1}
+.action-cat{font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--text3);text-transform:uppercase;background:var(--bg3);border:1px solid var(--border);padding:2px 7px;flex-shrink:0}
+.action-score-pill{font-family:var(--mono);font-size:12px;font-weight:700;padding:3px 10px;flex-shrink:0}
+.score-a{background:rgba(34,197,94,.12);color:var(--green)}
+.score-b{background:rgba(59,130,246,.12);color:var(--blue)}
+.score-c{background:rgba(245,158,11,.1);color:var(--amber)}
+.score-d{background:rgba(239,68,68,.1);color:#f87171}
+.score-f{background:rgba(239,68,68,.15);color:var(--red)}
+.action-expand-icon{color:var(--text4);font-size:14px;flex-shrink:0;transition:transform .2s}
+.expanded .action-expand-icon{transform:rotate(180deg)}
+
+.action-body{padding:0 18px 20px;border-top:1px solid var(--border)}
+.action-desc{font-size:13px;color:var(--text2);margin:14px 0 18px;line-height:1.65}
+.axis-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.axis-item label{font-family:var(--mono);font-size:9px;letter-spacing:.12em;color:var(--text3);text-transform:uppercase;display:flex;justify-content:space-between;margin-bottom:5px}
+.axis-item label span{color:var(--text2)}
+.bar-track{background:var(--border);height:4px;border-radius:0}
+.bar-fill{height:100%;background:var(--amber);border-radius:0;transition:width .6s ease}
+.bar-fill.green{background:var(--green)}
+.bar-fill.red{background:var(--red)}
+.bar-fill.blue{background:var(--blue)}
+.blockers-section,.fix-section,.journey-section{margin-bottom:14px}
+.section-title{font-family:var(--mono);font-size:9px;letter-spacing:.15em;color:var(--text3);text-transform:uppercase;margin-bottom:8px;padding-bottom:4px;border-bottom:1px solid var(--border)}
+.blocker-item{font-size:12px;color:#f87171;padding:3px 0;display:flex;gap:6px;align-items:flex-start;line-height:1.5}
+.fix-item{font-size:12px;color:var(--text2);padding:3px 0;display:flex;gap:6px;line-height:1.5}
+.journey-step{display:flex;gap:10px;align-items:flex-start;padding:4px 0;font-size:12px;color:var(--text2);line-height:1.5}
+.step-num{font-family:var(--mono);font-size:10px;color:var(--amber);flex-shrink:0;min-width:20px}
+.effort-badges{display:flex;gap:8px;margin-top:14px}
+.badge{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:3px 10px;border:1px solid var(--border)}
+.badge.effort{color:var(--blue);border-color:rgba(59,130,246,.3)}
+.badge.impact{color:var(--green);border-color:rgba(34,197,94,.3)}
+
+/* ROADMAP MATRIX */
+.matrix-wrap{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto;gap:12px}
+.quadrant{background:var(--bg2);border:1px solid var(--border);padding:20px}
+.quadrant-header{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.q-icon{width:10px;height:10px;border-radius:50%}
+.q-title{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:700}
+.q-sub{font-size:11px;color:var(--text3);margin-bottom:14px;font-style:italic}
+.q-item{padding:8px 12px;background:var(--bg3);border:1px solid var(--border);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.q-item-name{font-size:12px;color:var(--text2);flex:1}
+.q-score{font-family:var(--mono);font-size:11px;color:var(--text3)}
+.matrix-labels{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:6px}
+.matrix-axis-label{font-family:var(--mono);font-size:9px;letter-spacing:.15em;text-transform:uppercase;color:var(--text3);text-align:center}
+
+/* BY CATEGORY */
+.category-list{display:flex;flex-direction:column;gap:10px}
+.cat-row{background:var(--bg2);border:1px solid var(--border);padding:18px 20px}
+.cat-name{font-size:14px;font-weight:700;color:var(--text);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.cat-score-label{font-family:var(--mono);font-size:12px;color:var(--amber)}
+.cat-bar-row{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.cat-bar-track{flex:1;background:var(--border);height:6px}
+.cat-bar-fill{height:100%;background:var(--amber)}
+.cat-meta{font-family:var(--mono);font-size:10px;color:var(--text3);display:flex;gap:16px}
+.blocked-pct{color:var(--red)}
+
+/* INFRASTRUCTURE */
+.infra-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.infra-item{background:var(--bg2);border:1px solid var(--border);padding:18px}
+.infra-check{display:flex;align-items:flex-start;gap:12px}
+.infra-icon{font-size:16px;flex-shrink:0;margin-top:1px;font-family:var(--mono)}
+.infra-icon.yes{color:var(--green)}
+.infra-icon.no{color:var(--red)}
+.infra-name{font-weight:700;font-size:13px;color:var(--text);margin-bottom:4px}
+.infra-why{font-size:12px;color:var(--text3);line-height:1.6;margin-bottom:6px}
+.infra-fix{font-size:11px;color:var(--amber);font-family:var(--mono);padding:6px 10px;background:rgba(245,158,11,.04);border-left:2px solid var(--amber);display:none;line-height:1.6}
+.infra-item.missing .infra-fix{display:block}
+
+/* AGENT CHIPS */
+.agent-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.agent-chip{font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--text2);border:1px solid var(--border2);padding:4px 12px;text-transform:uppercase}
+
+/* ERROR */
+.error-box{background:rgba(239,68,68,.06);border:1px solid rgba(239,68,68,.3);padding:24px;margin:40px 0;text-align:center}
+.error-title{font-family:var(--mono);font-size:12px;letter-spacing:.12em;color:var(--red);text-transform:uppercase;margin-bottom:8px}
+.error-msg{font-size:13px;color:var(--text3)}
+
+@media(max-width:700px){
+  .result-hero{grid-template-columns:1fr}
+  .sg-row,.axis-grid,.matrix-wrap,.infra-grid{grid-template-columns:1fr}
+  .stat-row{grid-template-columns:1fr}
+  .hero h1{font-size:clamp(28px,8vw,42px)}
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script>
+const {useState, useEffect, useRef, useCallback} = React;
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function normalizeUrl(raw) {
+  let u = raw.trim();
+  if (!u) return '';
+  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+  try { const p = new URL(u); return p.origin + p.pathname.replace(/\/$/, ''); }
+  catch { return u; }
+}
+
+function scoreColor(s) {
+  if (s >= 85) return 'score-a';
+  if (s >= 70) return 'score-b';
+  if (s >= 50) return 'score-c';
+  if (s >= 30) return 'score-d';
+  return 'score-f';
+}
+
+function barColor(s) {
+  if (s >= 70) return 'green';
+  if (s >= 40) return '';
+  return 'red';
+}
+
+function gradeColor(g) {
+  return { A: '#22c55e', B: '#3b82f6', C: '#f59e0b', D: '#f97316', F: '#ef4444' }[g] || '#f59e0b';
+}
+
+function parseResponse(raw) {
+  // 1) Direct parse
+  try { return JSON.parse(raw); } catch {}
+  // 2) Strip markdown fences
+  try { return JSON.parse(raw.replace(/```json|```/g, '').trim()); } catch {}
+  // 3) Regex extract first {...}
+  try { const m = raw.match(/\{[\s\S]*\}/); if (m) return JSON.parse(m[0]); } catch {}
+  // 4) All failed — log and return null
+  console.error('WebMCP: Could not parse API response. Raw output:', raw);
+  return null;
+}
+
+// ─── API Call ─────────────────────────────────────────────────────────────────
+async function runAudit(url, apiKey, setStage, setStageLabel) {
+  const stages = [
+    'Resolving URL...',
+    'Mapping user actions...',
+    'Scoring agent paths...',
+    'Analyzing infrastructure...',
+    'Generating roadmap...'
+  ];
+
+  for (let i = 0; i < stages.length; i++) {
+    setStage(i);
+    setStageLabel(stages[i]);
+    await new Promise(r => setTimeout(r, 600 + Math.random() * 400));
+  }
+
+  const prompt = `You are a WebMCP / Agentic Readiness expert. Analyze the website at: ${url}
+
+Return ONLY valid JSON with this exact structure (no prose, no markdown, no backticks):
+{
+  "site_name": "string",
+  "site_url": "string",
+  "site_type": "string (e.g. E-commerce, SaaS, Financial Services)",
+  "site_summary": "string",
+  "overall_score": number,
+  "overall_grade": "A|B|C|D|F",
+  "executive_summary": "2-3 sentence string",
+  "actions_possible_today": number,
+  "actions_total": number,
+  "top_insight": "string — most important single insight for an agency pitch",
+  "actions": [
+    {
+      "action_name": "string",
+      "category": "string",
+      "description": "string",
+      "currently_possible": boolean,
+      "overall_score": number,
+      "discoverability_score": number,
+      "executability_score": number,
+      "auth_score": number,
+      "schema_score": number,
+      "blockers": ["string"],
+      "fix_spec": ["string"],
+      "agent_journey": ["step string"],
+      "fix_effort": number,
+      "fix_impact": number
+    }
+  ],
+  "infrastructure": {
+    "has_public_api": boolean,
+    "has_openapi_spec": boolean,
+    "has_webhooks": boolean,
+    "has_oauth": boolean,
+    "has_api_keys": boolean,
+    "has_captcha": boolean,
+    "has_structured_data": boolean,
+    "has_sitemap": boolean,
+    "has_llms_txt": boolean,
+    "has_robots_txt": boolean,
+    "notes": "string"
+  },
+  "strengths": ["string"],
+  "critical_gaps": ["string"],
+  "recommended_agent_types": ["string"]
+}
+
+Include 8-10 actions covering categories like: Authentication, Search & Discovery, Forms & Data Entry, Commerce & Transactions, Booking & Scheduling, Content Interaction, Account & Profile Management, Communication & Support.
+
+Scoring: overall_score = executability(35%) + discoverability(25%) + auth(25%) + schema(15%). Score 0-100 each. Most real sites score 25-55. Be realistic and critical.
+
+Grade: A=85-100 Agent-Native, B=70-84 Agent-Friendly, C=50-69 Agent-Possible, D=30-49 Agent-Resistant, F=0-29 Agent-Blocked.
+
+fix_effort and fix_impact are integers 1-5.`;
+
+  const headers = { 'Content-Type': 'application/json' };
+  // Only add auth header if key provided (for proxy setups that inject it server-side)
+  if (apiKey) headers['x-api-key'] = apiKey;
+
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 8000,
+      system: 'You are a JSON API. You must respond with ONLY a valid JSON object — no prose, no markdown, no backticks, no explanation before or after. Your entire response must be parseable by JSON.parse().',
+      messages: [{ role: 'user', content: prompt }]
+    })
+  });
+
+  if (!resp.ok) {
+    const errBody = await resp.text();
+    throw new Error(`API ${resp.status}: ${errBody.slice(0, 200)}`);
+  }
+
+  const data = await resp.json();
+  const raw = (data?.content || []).map(b => b.text || '').join('');
+  const parsed = parseResponse(raw);
+  return { parsed, raw };
+}
+
+// ─── Grade Ring ───────────────────────────────────────────────────────────────
+function GradeRing({ grade, score }) {
+  const r = 56;
+  const c = 2 * Math.PI * r;
+  const fill = c * (score / 100);
+  const gc = gradeColor(grade);
+  return React.createElement('svg', { width: 160, height: 160, viewBox: '0 0 160 160' },
+    React.createElement('circle', { cx: 80, cy: 80, r, fill: 'none', stroke: '#1a1a1a', strokeWidth: 10 }),
+    React.createElement('circle', { cx: 80, cy: 80, r, fill: 'none', stroke: gc, strokeWidth: 10,
+      strokeDasharray: `${fill} ${c}`, strokeDashoffset: c * .25, strokeLinecap: 'butt',
+      style: { transition: 'stroke-dasharray .8s ease' }
+    }),
+    React.createElement('text', { x: 80, y: 74, textAnchor: 'middle', dominantBaseline: 'middle',
+      fill: gc, fontFamily: "'Courier Prime',monospace", fontSize: 44, fontWeight: 700 }, grade),
+    React.createElement('text', { x: 80, y: 104, textAnchor: 'middle', fill: '#666',
+      fontFamily: "'Courier Prime',monospace", fontSize: 13 }, score + '/100')
+  );
+}
+
+// ─── Ticker ───────────────────────────────────────────────────────────────────
+const TICKER_ITEMS = [
+  'WebMCP Readiness Audit','Agent-Native Infrastructure','Agentic Action Mapping',
+  'API Discoverability','OAuth Flow Analysis','Schema Validation','Structured Data Coverage',
+  'Execution Path Analysis','Fix Roadmap Generation','LLMs.txt Detection',
+  'OpenAPI Spec Audit','Webhook Integration','Programmatic Access','Agent Journey Mapping'
+];
+
+function Ticker() {
+  const items = [...TICKER_ITEMS, ...TICKER_ITEMS];
+  return React.createElement('div', { className: 'ticker-wrap' },
+    React.createElement('div', { className: 'ticker-track' },
+      items.map((t, i) => React.createElement('span', { key: i, className: 'ticker-item' },
+        React.createElement('span', null, '◆'), ' ', t
+      ))
+    )
+  );
+}
+
+// ─── Score Bar ────────────────────────────────────────────────────────────────
+function ScoreBar({ label, value, color }) {
+  return React.createElement('div', { className: 'axis-item' },
+    React.createElement('label', null, label, React.createElement('span', null, value)),
+    React.createElement('div', { className: 'bar-track' },
+      React.createElement('div', { className: `bar-fill ${color || barColor(value)}`, style: { width: value + '%' } })
+    )
+  );
+}
+
+// ─── Action Card ──────────────────────────────────────────────────────────────
+function ActionCard({ action }) {
+  const [open, setOpen] = useState(false);
+  const sc = action.overall_score;
+  return React.createElement('div', { className: `action-card${open ? ' expanded' : ''}` },
+    React.createElement('div', { className: 'action-header', onClick: () => setOpen(!open) },
+      React.createElement('div', { className: `action-status ${action.currently_possible ? 'possible' : 'blocked'}` }),
+      React.createElement('div', { className: 'action-name' }, action.action_name),
+      React.createElement('div', { className: 'action-cat' }, action.category),
+      React.createElement('div', { className: `action-score-pill ${scoreColor(sc)}` }, sc),
+      React.createElement('div', { className: 'action-expand-icon' }, '▾')
+    ),
+    open && React.createElement('div', { className: 'action-body' },
+      React.createElement('div', { className: 'action-desc' }, action.description),
+      React.createElement('div', { className: 'axis-grid' },
+        React.createElement(ScoreBar, { label: 'Executability', value: action.executability_score }),
+        React.createElement(ScoreBar, { label: 'Discoverability', value: action.discoverability_score }),
+        React.createElement(ScoreBar, { label: 'Auth', value: action.auth_score }),
+        React.createElement(ScoreBar, { label: 'Schema', value: action.schema_score })
+      ),
+      action.blockers?.length > 0 && React.createElement('div', { className: 'blockers-section' },
+        React.createElement('div', { className: 'section-title' }, 'Blockers'),
+        action.blockers.map((b, i) => React.createElement('div', { key: i, className: 'blocker-item' },
+          React.createElement('span', null, '✕'), ' ', b
+        ))
+      ),
+      action.fix_spec?.length > 0 && React.createElement('div', { className: 'fix-section' },
+        React.createElement('div', { className: 'section-title' }, 'Fix Specification'),
+        action.fix_spec.map((f, i) => React.createElement('div', { key: i, className: 'fix-item' },
+          React.createElement('span', { style: { color: '#f59e0b' } }, '→'), ' ', f
+        ))
+      ),
+      action.agent_journey?.length > 0 && React.createElement('div', { className: 'journey-section' },
+        React.createElement('div', { className: 'section-title' }, 'Agent Execution Path'),
+        action.agent_journey.map((s, i) => React.createElement('div', { key: i, className: 'journey-step' },
+          React.createElement('span', { className: 'step-num' }, String(i + 1).padStart(2, '0')), s
+        ))
+      ),
+      React.createElement('div', { className: 'effort-badges' },
+        React.createElement('div', { className: 'badge effort' }, 'Effort: ' + action.fix_effort + '/5'),
+        React.createElement('div', { className: 'badge impact' }, 'Impact: ' + action.fix_impact + '/5')
+      )
+    )
+  );
+}
+
+// ─── Roadmap Matrix ───────────────────────────────────────────────────────────
+function RoadmapMatrix({ actions }) {
+  const quads = [
+    { key: 'qw', title: 'Quick Wins', sub: 'High impact, low effort — do first', color: '#22c55e',
+      filter: a => a.fix_impact >= 3 && a.fix_effort <= 2 },
+    { key: 'sb', title: 'Strategic Bets', sub: 'High impact, high effort — plan carefully', color: '#f59e0b',
+      filter: a => a.fix_impact >= 3 && a.fix_effort >= 3 },
+    { key: 'ef', title: 'Easy Fills', sub: 'Low impact, low effort — if bandwidth allows', color: '#3b82f6',
+      filter: a => a.fix_impact < 3 && a.fix_effort <= 2 },
+    { key: 'rc', title: 'Reconsider', sub: 'Low impact, high effort — deprioritize', color: '#6b7280',
+      filter: a => a.fix_impact < 3 && a.fix_effort >= 3 },
+  ];
+  const blocked = actions.filter(a => !a.currently_possible);
+  return React.createElement('div', null,
+    React.createElement('div', { className: 'matrix-labels' },
+      React.createElement('div', { className: 'matrix-axis-label' }, '← Low Effort · High Effort →'),
+      React.createElement('div', { className: 'matrix-axis-label' }, '')
+    ),
+    React.createElement('div', { className: 'matrix-wrap' },
+      quads.map(q => React.createElement('div', { key: q.key, className: 'quadrant' },
+        React.createElement('div', { className: 'quadrant-header' },
+          React.createElement('div', { className: 'q-icon', style: { background: q.color } }),
+          React.createElement('div', { className: 'q-title', style: { color: q.color } }, q.title)
+        ),
+        React.createElement('div', { className: 'q-sub' }, q.sub),
+        blocked.filter(q.filter).map((a, i) =>
+          React.createElement('div', { key: i, className: 'q-item' },
+            React.createElement('div', { className: 'q-item-name' }, a.action_name),
+            React.createElement('div', { className: 'q-score' }, a.overall_score)
+          )
+        ),
+        blocked.filter(q.filter).length === 0 &&
+          React.createElement('div', { style: { fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--text4)', fontStyle: 'italic' } },
+            'No actions in this quadrant')
+      ))
+    )
+  );
+}
+
+// ─── By Category ─────────────────────────────────────────────────────────────
+function ByCategory({ actions }) {
+  const cats = {};
+  actions.forEach(a => {
+    if (!cats[a.category]) cats[a.category] = { scores: [], blocked: 0, total: 0 };
+    cats[a.category].scores.push(a.overall_score);
+    cats[a.category].total++;
+    if (!a.currently_possible) cats[a.category].blocked++;
+  });
+  const rows = Object.entries(cats).map(([cat, d]) => ({
+    cat,
+    avg: Math.round(d.scores.reduce((a, b) => a + b, 0) / d.scores.length),
+    pctBlocked: Math.round((d.blocked / d.total) * 100),
+    total: d.total, blocked: d.blocked
+  })).sort((a, b) => b.avg - a.avg);
+
+  return React.createElement('div', { className: 'category-list' },
+    rows.map((r, i) => React.createElement('div', { key: i, className: 'cat-row' },
+      React.createElement('div', { className: 'cat-name' },
+        r.cat,
+        React.createElement('span', { className: 'cat-score-label' }, r.avg + '/100')
+      ),
+      React.createElement('div', { className: 'cat-bar-row' },
+        React.createElement('div', { className: 'cat-bar-track' },
+          React.createElement('div', { className: 'cat-bar-fill', style: {
+            width: r.avg + '%',
+            background: r.avg >= 70 ? 'var(--green)' : r.avg >= 40 ? 'var(--amber)' : 'var(--red)'
+          }})
+        )
+      ),
+      React.createElement('div', { className: 'cat-meta' },
+        React.createElement('span', null, r.total + ' action' + (r.total !== 1 ? 's' : '')),
+        React.createElement('span', { className: 'blocked-pct' }, r.blocked + ' blocked (' + r.pctBlocked + '%)')
+      )
+    ))
+  );
+}
+
+// ─── Infrastructure ───────────────────────────────────────────────────────────
+const INFRA_META = {
+  has_public_api: {
+    label: 'Public API',
+    why: 'AI agents need programmatic endpoints — without an API, every action requires browser automation, which is fragile and unreliable.',
+    fix: 'Add REST or GraphQL endpoints with versioned routes and stable contracts.'
+  },
+  has_openapi_spec: {
+    label: 'OpenAPI Spec',
+    why: 'Machine-readable API specs let agents auto-discover and call endpoints without custom integration work.',
+    fix: 'Publish a swagger.json or openapi.yaml at /api/docs and link it from your robots.txt.'
+  },
+  has_webhooks: {
+    label: 'Webhooks',
+    why: 'Push-based notifications eliminate polling — critical for long-running agent workflows.',
+    fix: 'Implement webhook subscriptions for key events (order created, status changed, etc.).'
+  },
+  has_oauth: {
+    label: 'OAuth 2.0',
+    why: 'Standard delegated auth enables agents to act on behalf of users without storing raw credentials.',
+    fix: 'Implement OAuth 2.0 Authorization Code flow with PKCE. Register agent client IDs in a developer portal.'
+  },
+  has_api_keys: {
+    label: 'API Key Auth',
+    why: 'Service-to-service auth for automated agents that operate without user context.',
+    fix: 'Issue scoped API keys via developer portal with rate limits and audit logging.'
+  },
+  has_captcha: {
+    label: 'CAPTCHA Present',
+    why: 'CAPTCHAs block automated agents entirely — they signal "humans only" to any programmatic client.',
+    fix: 'Replace with behavioral analysis (Cloudflare Turnstile) or rate limiting. Offer API bypass for authenticated agents.'
+  },
+  has_structured_data: {
+    label: 'Structured Data',
+    why: 'Schema.org markup gives agents semantic understanding of products, events, and entities without scraping.',
+    fix: 'Add JSON-LD structured data to all key pages (Product, Organization, FAQ, BreadcrumbList, etc.).'
+  },
+  has_sitemap: {
+    label: 'XML Sitemap',
+    why: 'Sitemaps allow agents to systematically discover all available content and action surfaces.',
+    fix: 'Generate sitemap.xml with all key URLs and reference it in robots.txt. Keep it current via automation.'
+  },
+  has_llms_txt: {
+    label: 'LLMs.txt',
+    why: 'The emerging standard for AI agent permissions — tells agents what they can do, rate limits, and API surfaces.',
+    fix: 'Add /llms.txt defining allowed agent actions, rate limits, API endpoints, and contact info.'
+  },
+  has_robots_txt: {
+    label: 'Robots.txt',
+    why: 'Basic crawl and access rules — agents read this to understand what paths are permissioned for automation.',
+    fix: 'Create /robots.txt with clear Allow/Disallow rules and a Sitemap reference.'
+  }
+};
+
+function Infrastructure({ infra }) {
+  const keys = Object.keys(INFRA_META);
+  return React.createElement('div', null,
+    React.createElement('div', { className: 'infra-grid' },
+      keys.map(k => {
+        const meta = INFRA_META[k];
+        const val = infra[k];
+        const isCaptcha = k === 'has_captcha';
+        const isGood = isCaptcha ? !val : val;
+        return React.createElement('div', { key: k, className: `infra-item${!isGood ? ' missing' : ''}` },
+          React.createElement('div', { className: 'infra-check' },
+            React.createElement('div', { className: `infra-icon ${isGood ? 'yes' : 'no'}` }, isGood ? '✓' : '✕'),
+            React.createElement('div', null,
+              React.createElement('div', { className: 'infra-name' }, meta.label),
+              React.createElement('div', { className: 'infra-why' }, meta.why),
+              React.createElement('div', { className: 'infra-fix' }, 'FIX: ' + meta.fix)
+            )
+          )
+        );
+      })
+    ),
+    infra.notes && React.createElement('div', {
+      style: { marginTop: 16, fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--text3)',
+        borderLeft: '2px solid var(--border2)', paddingLeft: 12 }
+    }, infra.notes)
+  );
+}
+
+// ─── Main App ─────────────────────────────────────────────────────────────────
+function App() {
+  const [url, setUrl] = useState('');
+  const [apiKey, setApiKey] = useState(() => localStorage.getItem('webmcp_apikey') || '');
+  const [showKeyInput, setShowKeyInput] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [stage, setStage] = useState(0);
+  const [stageLabel, setStageLabel] = useState('');
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState(null);
+  const [tab, setTab] = useState('actions');
+  const [catFilter, setCatFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('score');
+
+  function saveKey(k) {
+    setApiKey(k);
+    localStorage.setItem('webmcp_apikey', k);
+  }
+
+  async function handleAudit() {
+    const norm = normalizeUrl(url);
+    if (!norm) return;
+    setLoading(true); setResult(null); setError(null); setTab('actions');
+    try {
+      const { parsed, raw } = await runAudit(norm, apiKey, setStage, setStageLabel);
+      if (!parsed) { setError('Could not parse response. Check console for raw output.'); }
+      else setResult(parsed);
+    } catch (e) {
+      console.error(e);
+      setError('Audit failed: ' + e.message);
+    } finally { setLoading(false); }
+  }
+
+  function exportJson() {
+    const blob = new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (result.site_name || 'webmcp') + '-audit.json';
+    a.click();
+  }
+
+  function exportCsv() {
+    if (!result?.actions) return;
+    const headers = ['action_name','category','currently_possible','overall_score',
+      'discoverability_score','executability_score','auth_score','schema_score','fix_effort','fix_impact'];
+    const rows = result.actions.map(a => headers.map(h => JSON.stringify(a[h] ?? '')).join(','));
+    const csv = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (result.site_name || 'webmcp') + '-audit.csv';
+    a.click();
+  }
+
+  const filteredActions = (result?.actions || []).filter(a => {
+    if (catFilter !== 'all' && a.category !== catFilter) return false;
+    if (statusFilter === 'blocked' && a.currently_possible) return false;
+    if (statusFilter === 'possible' && !a.currently_possible) return false;
+    return true;
+  }).sort((a, b) => {
+    if (sortBy === 'score') return b.overall_score - a.overall_score;
+    if (sortBy === 'effort') return a.fix_effort - b.fix_effort;
+    if (sortBy === 'impact') return b.fix_impact - a.fix_impact;
+    return 0;
+  });
+
+  const cats = [...new Set((result?.actions || []).map(a => a.category))];
+  const gradeLabels = { A: 'Agent-Native', B: 'Agent-Friendly', C: 'Agent-Possible', D: 'Agent-Resistant', F: 'Agent-Blocked' };
+
+  return React.createElement('div', null,
+
+    // NAV
+    React.createElement('nav', { className: 'nav' },
+      React.createElement('div', { className: 'nav-brand' },
+        React.createElement('div', { className: 'blink-dot' }),
+        'WEBMCP READINESS AUDIT'
+      ),
+      React.createElement('div', { className: 'nav-right' },
+        React.createElement('button', {
+          onClick: () => setShowKeyInput(!showKeyInput),
+          style: { background: 'none', border: '1px solid var(--border2)', color: 'var(--text3)',
+            fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: '.1em', padding: '3px 8px',
+            cursor: 'pointer', textTransform: 'uppercase' }
+        }, apiKey ? '🔑 KEY SET' : 'SET API KEY'),
+        React.createElement('div', { className: 'nav-tag' }, 'V1.0')
+      )
+    ),
+
+    // TICKER
+    React.createElement(Ticker),
+
+    // HERO
+    React.createElement('div', { className: 'hero' },
+      React.createElement('div', { className: 'hero-eyebrow' }, 'Agentic Infrastructure Intelligence'),
+      React.createElement('h1', null,
+        'Can an AI agent do everything\na human can ',
+        React.createElement('span', { className: 'accent' }, 'on your website?')
+      ),
+      React.createElement('p', { className: 'hero-sub' },
+        'Paste any URL. Get a full agentic readiness audit — every user action mapped, scored, and road-mapped for AI execution.'
+      ),
+
+      // API Key panel
+      showKeyInput && React.createElement('div', { style: { marginBottom: 20, maxWidth: 680 } },
+        React.createElement('label', { className: 'api-key-label' }, 'Anthropic API Key'),
+        React.createElement('div', { className: 'api-key-row' },
+          React.createElement('input', {
+            className: 'api-key-input',
+            type: 'password',
+            placeholder: 'sk-ant-...',
+            value: apiKey,
+            onChange: e => saveKey(e.target.value)
+          })
+        ),
+        React.createElement('div', { className: 'api-key-note' },
+          'Your key is stored in localStorage only. Get one at ',
+          React.createElement('a', { href: 'https://console.anthropic.com', target: '_blank' }, 'console.anthropic.com'),
+          '. Note: direct browser calls to the Anthropic API require a CORS-enabled proxy in production.'
+        )
+      ),
+
+      React.createElement('div', { className: 'input-row' },
+        React.createElement('input', {
+          className: 'url-input',
+          placeholder: 'americanexpress.com',
+          value: url,
+          onChange: e => setUrl(e.target.value),
+          onKeyDown: e => e.key === 'Enter' && handleAudit(),
+          disabled: loading
+        }),
+        React.createElement('button', {
+          className: 'audit-btn',
+          onClick: handleAudit,
+          disabled: loading || !url.trim()
+        }, loading ? 'SCANNING...' : 'AUDIT')
+      )
+    ),
+
+    // LOADING
+    loading && React.createElement('div', { className: 'loading-screen' },
+      React.createElement('div', { className: 'scan-box' },
+        React.createElement('div', { className: 'scan-label' }, '◆ Agent Scan In Progress'),
+        React.createElement('div', { className: 'scan-url' }, normalizeUrl(url)),
+        React.createElement('div', { className: 'scan-stages' },
+          [0, 1, 2, 3, 4].map(i => React.createElement('div', { key: i,
+            className: `stage-dot${i < stage ? ' done' : i === stage ? ' active' : ''}` }))
+        ),
+        React.createElement('div', { className: 'scan-status' }, stageLabel),
+        React.createElement('div', { className: 'scan-bar-wrap' },
+          React.createElement('div', { className: 'scan-bar' })
+        )
+      )
+    ),
+
+    // ERROR
+    error && React.createElement('div', { style: { maxWidth: 900, margin: '0 auto', padding: '0 28px' } },
+      React.createElement('div', { className: 'error-box' },
+        React.createElement('div', { className: 'error-title' }, 'Audit Error'),
+        React.createElement('div', { className: 'error-msg' }, error)
+      )
+    ),
+
+    // RESULTS
+    result && React.createElement('div', { className: 'results' },
+
+      // Hero result
+      React.createElement('div', { className: 'result-hero' },
+        React.createElement('div', { className: 'grade-ring-wrap' },
+          React.createElement(GradeRing, { grade: result.overall_grade, score: result.overall_score })
+        ),
+        React.createElement('div', { className: 'site-info' },
+          React.createElement('h2', null, result.site_name),
+          React.createElement('div', { className: 'site-meta' },
+            React.createElement('span', null, result.site_type),
+            React.createElement('span', { className: 'dot' }, '·'),
+            React.createElement('span', null, result.site_url),
+            React.createElement('span', { className: 'dot' }, '·'),
+            React.createElement('span', null, gradeLabels[result.overall_grade] || result.overall_grade)
+          ),
+          React.createElement('div', { className: 'exec-summary' }, result.executive_summary),
+          React.createElement('div', { className: 'top-insight' },
+            React.createElement('div', { className: 'insight-icon' }, '⚡'),
+            React.createElement('div', { className: 'insight-text' },
+              React.createElement('span', { className: 'insight-label' }, 'Top Insight'),
+              result.top_insight
+            )
+          )
+        )
+      ),
+
+      // Stats
+      React.createElement('div', { className: 'stat-row' },
+        React.createElement('div', { className: 'stat-box' },
+          React.createElement('div', { className: 'stat-num' }, result.actions_total),
+          React.createElement('div', { className: 'stat-label' }, 'Actions Mapped')
+        ),
+        React.createElement('div', { className: 'stat-box' },
+          React.createElement('div', { className: 'stat-num green' }, result.actions_possible_today),
+          React.createElement('div', { className: 'stat-label' }, 'Possible Today')
+        ),
+        React.createElement('div', { className: 'stat-box' },
+          React.createElement('div', { className: 'stat-num red' }, result.actions_total - result.actions_possible_today),
+          React.createElement('div', { className: 'stat-label' }, 'Blocked')
+        )
+      ),
+
+      // Strengths / Gaps
+      React.createElement('div', { className: 'sg-row' },
+        React.createElement('div', { className: 'sg-panel' },
+          React.createElement('div', { className: 'sg-title str' }, '✓ Strengths'),
+          (result.strengths || []).map((s, i) => React.createElement('div', { key: i, className: 'sg-item' },
+            React.createElement('span', { className: 'sg-bullet', style: { color: 'var(--green)' } }, '✓'), s
+          ))
+        ),
+        React.createElement('div', { className: 'sg-panel' },
+          React.createElement('div', { className: 'sg-title gap' }, '✕ Critical Gaps'),
+          (result.critical_gaps || []).map((g, i) => React.createElement('div', { key: i, className: 'sg-item' },
+            React.createElement('span', { className: 'sg-bullet', style: { color: 'var(--red)' } }, '✕'), g
+          ))
+        )
+      ),
+
+      // Recommended agents
+      result.recommended_agent_types?.length > 0 && React.createElement('div', {
+        style: { padding: '16px 0', borderBottom: '1px solid var(--border)' }
+      },
+        React.createElement('div', { style: { fontFamily: 'var(--mono)', fontSize: 10,
+          letterSpacing: '.12em', color: 'var(--text3)', textTransform: 'uppercase', marginBottom: 8 } },
+          'Recommended Agent Types'),
+        React.createElement('div', { className: 'agent-chips' },
+          result.recommended_agent_types.map((t, i) =>
+            React.createElement('div', { key: i, className: 'agent-chip' }, t)
+          )
+        )
+      ),
+
+      // Export
+      React.createElement('div', { className: 'export-row' },
+        React.createElement('button', { className: 'export-btn', onClick: exportCsv }, '↓ Export CSV'),
+        React.createElement('button', { className: 'export-btn', onClick: exportJson }, '↓ Export JSON')
+      ),
+
+      // Tabs
+      React.createElement('div', { className: 'tabs' },
+        [
+          ['actions', 'Action Map'],
+          ['roadmap', 'Roadmap Matrix'],
+          ['categories', 'By Category'],
+          ['infrastructure', 'Infrastructure']
+        ].map(([k, l]) => React.createElement('button', { key: k,
+          className: `tab-btn${tab === k ? ' active' : ''}`,
+          onClick: () => setTab(k) }, l)
+        )
+      ),
+
+      // Tab content
+      React.createElement('div', { className: 'tab-content' },
+
+        tab === 'actions' && React.createElement('div', null,
+          React.createElement('div', { className: 'filter-row' },
+            React.createElement('span', { className: 'filter-label' }, 'Status:'),
+            ['all', 'possible', 'blocked'].map(s =>
+              React.createElement('button', { key: s,
+                className: `filter-btn${statusFilter === s ? ' active' : ''}`,
+                onClick: () => setStatusFilter(s) }, s)
+            ),
+            React.createElement('span', { className: 'filter-label', style: { marginLeft: 12 } }, 'Category:'),
+            React.createElement('button', {
+              className: `filter-btn${catFilter === 'all' ? ' active' : ''}`,
+              onClick: () => setCatFilter('all') }, 'All'),
+            cats.map(c => React.createElement('button', { key: c,
+              className: `filter-btn${catFilter === c ? ' active' : ''}`,
+              onClick: () => setCatFilter(c) }, c)
+            ),
+            React.createElement('span', { className: 'filter-label', style: { marginLeft: 12 } }, 'Sort:'),
+            React.createElement('select', { className: 'sort-select', value: sortBy,
+              onChange: e => setSortBy(e.target.value) },
+              ['score', 'effort', 'impact'].map(s =>
+                React.createElement('option', { key: s, value: s },
+                  s.charAt(0).toUpperCase() + s.slice(1))
+              )
+            )
+          ),
+          React.createElement('div', { className: 'actions-grid' },
+            filteredActions.map((a, i) => React.createElement(ActionCard, { key: i, action: a }))
+          )
+        ),
+
+        tab === 'roadmap' && React.createElement(RoadmapMatrix, { actions: result.actions || [] }),
+        tab === 'categories' && React.createElement(ByCategory, { actions: result.actions || [] }),
+        tab === 'infrastructure' && React.createElement(Infrastructure, { infra: result.infrastructure || {} })
+      )
+    )
+  );
+}
+
+ReactDOM.render(React.createElement(App), document.getElementById('root'));
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+name = "webmcp-proxy"
+main = "worker.js"
+compatibility_date = "2024-01-01"
+
+# Set your API key as a secret (never commit it here):
+# npx wrangler secret put ANTHROPIC_API_KEY
